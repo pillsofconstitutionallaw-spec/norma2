@@ -518,7 +518,7 @@ export default function PdfStudioPage() {
               <div style={{ height: 4, background: 'var(--fill)', borderRadius: 999, marginBottom: 20 }}>
                 <div style={{ width: `${progresso}%`, height: 4, background: '#0284c7', borderRadius: 999, transition: '0.3s' }} />
               </div>
-              <div onClick={() => setGirata(g => !g)} style={{ background: girata ? '#172033' : 'var(--surface)', borderRadius: 24, padding: '28px 24px', minHeight: 260, cursor: 'pointer', border: girata ? '1px solid rgba(56,189,248,0.3)' : '1px solid var(--line)', marginBottom: 20, transition: 'background 0.3s' }}>
+              <div onClick={() => setGirata(g => !g)} style={{ background: girata ? '#eef6ff' : 'var(--surface)', borderRadius: 24, padding: '28px 24px', minHeight: 260, cursor: 'pointer', border: girata ? '1px solid rgba(56,189,248,0.3)' : '1px solid var(--line)', marginBottom: 20, transition: 'background 0.3s' }}>
                 <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 2, color: girata ? '#0284c7' : 'var(--text-3)', marginBottom: 18 }}>
                   {girata ? 'RISPOSTA' : 'DOMANDA'}
                 </div>

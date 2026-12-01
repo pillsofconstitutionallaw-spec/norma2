@@ -303,7 +303,7 @@ export default function PdfStudioPage() {
               <div
                 onClick={() => !girata && setGirata(true)}
                 style={{
-                  background: girata ? '#0d1f35' : 'var(--surface)',
+                  background: girata ? '#eef6ff' : 'var(--surface)',
                   borderRadius: 24,
                   border: `0.5px solid ${girata ? 'rgba(56,189,248,0.5)' : 'var(--line)'}`,
                   padding: '36px 20px 28px',
