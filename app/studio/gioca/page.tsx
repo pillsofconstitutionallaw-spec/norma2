@@ -64,6 +64,24 @@ const SCALETTA = [
   { n:15, label:'🎓 Dottorato!', safe:false },
 ];
 
+// Tempo per rispondere: come nel formato classico, nessun limite alle ultime domande
+const TEMPO_PER_LIVELLO = (l: number): number | null => (l <= 5 ? 30 : l <= 10 ? 45 : null);
+
+// Se si sbaglia si torna all'ultimo traguardo superato (livelli 5 e 10)
+function livelloGarantito(sbagliatoAl: number): number {
+  const traguardi = SCALETTA.filter(s => s.safe && s.n < sbagliatoAl).map(s => s.n);
+  return traguardi.length ? Math.max(...traguardi) : 0;
+}
+
+function titoloPer(n: number): string {
+  if (n >= 15) return 'Laureato con lode';
+  if (n >= 11) return 'Dottore in Giurisprudenza';
+  if (n >= 8) return 'Laureando';
+  if (n >= 5) return 'Studente in corso';
+  if (n >= 1) return 'Matricola';
+  return 'Aspirante matricola';
+}
+
 function mescola<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -131,7 +149,7 @@ function GiocaContent() {
   const [mSelezionata, setMSelezionata] = useState<number | null>(null);
   const [mConfermata, setMConfermata] = useState<number | null>(null);
   const [mEliminate, setMEliminate] = useState<number[]>([]);
-  const [mAiuti, setMAiuti] = useState({ cinq: false, prof: false, comp: false });
+  const [mAiuti, setMAiuti] = useState({ cinq: false, prof: false, comp: false, cambio: false });
   const [mVotes, setMVotes] = useState<number[] | null>(null);
   const [mProf, setMProf] = useState<number | null>(null);
   const [mScaletta, setMScaletta] = useState(false);
@@ -142,6 +160,11 @@ function GiocaContent() {
   const mIndiceRef = useRef(0);
   const mOpzioniRef = useRef<Opzione[]>([]);
   const [mScreenFlash, setMScreenFlash] = useState<'correct' | 'wrong' | null>(null);
+  const [mTempo, setMTempo] = useState<number | null>(null);
+  // Telefonata al prof: testo che si scrive man mano (scritti < 0 = sta squillando)
+  const [mChiamata, setMChiamata] = useState<{ testo: string; scritti: number; secondi: number } | null>(null);
+  const [mFinale, setMFinale] = useState(0);
+  const [mMotivo, setMMotivo] = useState<'vinto' | 'sbagliato' | 'tempo' | 'ritirato'>('sbagliato');
 
   // ── Trivia state ──
   const [tRotazione, setTRotazione] = useState(0);
@@ -181,6 +204,35 @@ function GiocaContent() {
   const aPoolRef = useRef<Carta[]>([]);
   const aOffsetRef = useRef(0);
 
+  // Conto alla rovescia della domanda (in pausa durante la telefonata)
+  useEffect(() => {
+    if (screen !== 'milionario' || mOver || mTempo === null || mChiamata) return;
+    if (mFase !== 'scelta' && mFase !== 'conferma') return;
+    if (mTempo <= 0) {
+      navigator.vibrate?.([80, 60, 80]);
+      setMFinale(livelloGarantito(livello));
+      setMMotivo('tempo');
+      setMOver(true);
+      return;
+    }
+    const t = setTimeout(() => setMTempo(x => (x === null ? null : x - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [screen, mOver, mTempo, mFase, mChiamata, livello]);
+
+  // Telefonata: prima squilla, poi il testo si scrive una lettera alla volta
+  useEffect(() => {
+    if (!mChiamata || mChiamata.scritti >= mChiamata.testo.length) return;
+    const t = setTimeout(() => setMChiamata(c => (c ? { ...c, scritti: c.scritti + 1 } : c)), mChiamata.scritti < 0 ? 40 : 28);
+    return () => clearTimeout(t);
+  }, [mChiamata]);
+  const chiamataAperta = !!mChiamata;
+  const secondiChiamata = mChiamata?.secondi ?? 0;
+  useEffect(() => {
+    if (!chiamataAperta || secondiChiamata <= 0) return;
+    const t = setTimeout(() => setMChiamata(c => (c ? { ...c, secondi: c.secondi - 1 } : c)), 1000);
+    return () => clearTimeout(t);
+  }, [chiamataAperta, secondiChiamata]);
+
   // ── Milionario functions ──
   function startMilionario(materia: Materia | null) {
     const pool = materia ? materia.carte : MATERIE.flatMap(m => m.carte);
@@ -199,7 +251,10 @@ function GiocaContent() {
     setMSelezionata(null);
     setMConfermata(null);
     setMEliminate([]);
-    setMAiuti({ cinq: false, prof: false, comp: false });
+    setMAiuti({ cinq: false, prof: false, comp: false, cambio: false });
+    setMTempo(TEMPO_PER_LIVELLO(1));
+    setMChiamata(null);
+    setMFinale(0);
     setMVotes(null);
     setMProf(null);
     setMScaletta(false);
@@ -227,8 +282,9 @@ function GiocaContent() {
       const corr = mOpzioni[mSelezionata].corretta;
       setMScreenFlash(corr ? 'correct' : 'wrong');
       setTimeout(() => setMScreenFlash(null), 600);
+      navigator.vibrate?.(corr ? 35 : [80, 60, 80]);
       if (corr) {
-        if (livello >= 15) { setMVinto(true); setMOver(true); return; }
+        if (livello >= 15) { setMFinale(15); setMMotivo('vinto'); setMVinto(true); setMOver(true); return; }
         setMFase('avanzamento');
         setTimeout(() => {
           const ni = mIndiceRef.current + 1;
@@ -239,10 +295,13 @@ function GiocaContent() {
           setMIndice(ni);
           setMOpzioni(ops);
           setLivello(l => l + 1);
+          setMTempo(TEMPO_PER_LIVELLO(livello + 1));
           setMSelezionata(null); setMConfermata(null); setMEliminate([]); setMVotes(null); setMProf(null);
           setMFase('scelta');
         }, 2000);
       } else {
+        setMFinale(livelloGarantito(livello));
+        setMMotivo('sbagliato');
         setTimeout(() => setMOver(true), 2500);
       }
     }, 1600);
@@ -257,24 +316,67 @@ function GiocaContent() {
     if (mSelezionata !== null && altri.includes(mSelezionata)) { setMSelezionata(null); setMFase('scelta'); }
   }
 
+  // Chiama il prof: risponde a voce (testo che si scrive), con un timer di
+  // 30 secondi. Non è infallibile: più la domanda è difficile più può sbagliare.
   function mProfe() {
-    if (mAiuti.prof) return;
-    setMProf(mOpzioni.findIndex(o => o.corretta));
+    if (mAiuti.prof || mFase === 'rivelazione') return;
+    const ci = mOpzioni.findIndex(o => o.corretta);
+    const disp = [0, 1, 2, 3].filter(i => !mEliminate.includes(i));
+    const altri = disp.filter(i => i !== ci);
+    const precisione = livello <= 5 ? 0.95 : livello <= 10 ? 0.8 : 0.6;
+    const giusto = Math.random() < precisione || altri.length === 0;
+    const scelta = giusto ? ci : altri[Math.floor(Math.random() * altri.length)];
+    const L = 'ABCD'[scelta];
+    const saluto = mescola(['Pronto? Sì, ti sento!', 'Ciao! Dimmi pure.', 'Eccomi, spara la domanda.'])[0];
+    const risposta = livello <= 5
+      ? `Facile: è la ${L}. Ne sono sicuro, l'abbiamo fatto a lezione.`
+      : livello <= 10
+        ? (giusto ? `Mmm… direi la ${L}. All'esame la darei senza dubbi.` : `Così su due piedi… forse la ${L}? Non ci metterei la mano sul fuoco.`)
+        : `Domanda tosta. Se proprio devo scegliere dico la ${L}, ma è più un'intuizione che una certezza.`;
+    setMProf(scelta);
     setMAiuti(a => ({ ...a, prof: true }));
+    setMChiamata({ testo: `${saluto} … ${risposta}`, scritti: -30, secondi: 30 });
   }
 
+  // Chiedi all'aula: alle domande facili l'aula è quasi unanime, a quelle
+  // difficili è divisa e può anche sbagliare.
   function mCompagno() {
-    if (mAiuti.comp) return;
+    if (mAiuti.comp || mFase === 'rivelazione') return;
     const ci = mOpzioni.findIndex(o => o.corretta);
-    const disp = [0,1,2,3].filter(i => !mEliminate.includes(i));
-    const votes = [0,0,0,0];
-    const pc = 58 + Math.floor(Math.random() * 23);
-    votes[ci] = pc;
-    const rest = disp.filter(i => i !== ci);
-    let rem = 100 - pc;
-    rest.forEach((i, idx) => { votes[i] = idx === rest.length-1 ? rem : Math.floor(rem * (0.3 + Math.random() * 0.4)); rem -= votes[i]; });
+    const disp = [0, 1, 2, 3].filter(i => !mEliminate.includes(i));
+    const pesoGiusta = livello <= 5 ? 4 : livello <= 10 ? 1.9 : 1.15;
+    const pesi = disp.map(i => (i === ci ? pesoGiusta : 0.35 + Math.random() * 0.9) * (0.85 + Math.random() * 0.3));
+    const tot = pesi.reduce((x, y) => x + y, 0);
+    const votes = [0, 0, 0, 0];
+    disp.forEach((i, k) => { votes[i] = Math.round((pesi[k] / tot) * 100); });
+    votes[disp[0]] += 100 - votes.reduce((x, y) => x + y, 0);  // la somma fa sempre 100
     setMVotes(votes);
     setMAiuti(a => ({ ...a, comp: true }));
+  }
+
+  // Cambia domanda: sostituisce la domanda con un'altra dello stesso mazzo
+  function mCambiaDomanda() {
+    if (mAiuti.cambio || mFase !== 'scelta') return;
+    const usate = new Set(mCarteRef.current.map(c => c.domanda));
+    const nuova = mescola(mPoolRef.current.filter(c => !usate.has(c.domanda)))[0];
+    if (!nuova) return;
+    const carte = [...mCarteRef.current];
+    carte[mIndiceRef.current % carte.length] = nuova;
+    mCarteRef.current = carte;
+    setMCarteGioco(carte);
+    const ops = opzioniPer(mPoolRef.current, nuova);
+    mOpzioniRef.current = ops;
+    setMOpzioni(ops);
+    setMEliminate([]); setMVotes(null); setMProf(null); setMSelezionata(null);
+    setMAiuti(a => ({ ...a, cambio: true }));
+    setMTempo(TEMPO_PER_LIVELLO(livello));
+  }
+
+  // Ritirarsi: si tiene il livello raggiunto
+  function mRitirati() {
+    setMFinale(livello - 1);
+    setMMotivo('ritirato');
+    setMOver(true);
   }
 
   // ── Trivia functions ──
@@ -509,6 +611,10 @@ function GiocaContent() {
           0%,100% { background: linear-gradient(135deg,#713f12,#92400e); border-color: #f59e0b; }
           50%      { background: linear-gradient(135deg,#1e3a5f,#1e40af); border-color: #2563eb; }
         }
+        @keyframes crescitaBarra { from { transform: scaleX(0); } }
+        @keyframes svanisciRisposta { from { opacity: 1; transform: scale(1); } to { opacity: 0.45; transform: scale(0.95); } }
+        @keyframes squillo { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+        @keyframes lampeggia { 50% { opacity: 0; } }
         @keyframes pulseStar { 0%,100%{transform: scale(1);} 50%{transform: scale(1.15);} }
       `}</style>
 
@@ -665,18 +771,22 @@ function GiocaContent() {
             <div style={{ display:'inline-flex', alignItems:'center', gap:10, background: 'rgba(251,191,36,0.08)', border: '0.5px solid rgba(251,191,36,0.3)', borderRadius:20, padding:'6px 20px' }}>
               <span style={{ fontSize:11, color: 'var(--text-3)' }}>Livello {livello}/15</span>
               <span style={{ fontSize:14, fontWeight: 800, color: '#d97706' }}>{SCALETTA[livello-1].label}</span>
-              {SCALETTA[livello-1].safe && <span style={{ fontSize:11, color: '#16a34a' }}>✓ Safe</span>}
+              {SCALETTA[livello-1].safe && <span style={{ fontSize:11, color: '#16a34a' }}>✓ Traguardo</span>}
+              {mTempo !== null && (mFase==='scelta' || mFase==='conferma') && (
+                <span className="timer-gioco" data-urgente={mTempo <= 10}>⏱ {mTempo}s</span>
+              )}
             </div>
           </div>
 
           {/* AIUTI */}
           <div style={{ display:'flex', justifyContent:'center', gap:14, flexShrink:0, marginBottom:10 }}>
             {[
-              { k:'cinq',  icon:'½',   label:'50:50', usato:mAiuti.cinq,  fn:mCinquanta },
-              { k:'prof',  icon:'👨‍🏫', label:'Prof',  usato:mAiuti.prof,  fn:mProfe },
-              { k:'comp',  icon:'👥',   label:'Classe',usato:mAiuti.comp,  fn:mCompagno },
+              { k:'cinq',   icon:'½',  label:'50:50',   usato:mAiuti.cinq,   fn:mCinquanta },
+              { k:'comp',   icon:'👥', label:'Aula',    usato:mAiuti.comp,   fn:mCompagno },
+              { k:'prof',   icon:'📞', label:'Prof',    usato:mAiuti.prof,   fn:mProfe },
+              { k:'cambio', icon:'🔄', label:'Cambia',  usato:mAiuti.cambio, fn:mCambiaDomanda },
             ].map(a => (
-              <button key={a.k} onClick={a.fn} disabled={a.usato || mFase==='rivelazione'}
+              <button key={a.k} onClick={a.fn} disabled={a.usato || mFase==='rivelazione'} className="tap aiuto-gioco" data-usato={a.usato}
                 style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:2, background: a.usato?'var(--fill)':'var(--fill)', border: `1px solid ${a.usato?'var(--line)':'rgba(251,191,36,0.35)'}`, borderRadius:14, padding:'8px 14px', cursor:a.usato?'default':'pointer', opacity:a.usato?0.28:1, transition:'opacity 0.3s', fontFamily: 'var(--font-ui)'}}>
                 <span style={{ fontSize:20 }}>{a.icon}</span>
                 <span style={{ fontSize:10, fontWeight:700, color: 'var(--text-3)', letterSpacing:1 }}>{a.label}</span>
@@ -686,7 +796,7 @@ function GiocaContent() {
 
           {/* DOMANDA */}
           <div style={{ padding:'0 16px', flexShrink:0, marginBottom:12 }}>
-            <div key={`mil-${mIndice}`} style={{ background: 'linear-gradient(135deg,var(--surface-2),var(--bg))', border: '1px solid rgba(56,189,248,0.18)', borderRadius:20, padding:'20px 20px', textAlign:'center', animation:'fadeUp 0.25s ease' }}>
+            <div key={`mil-${mIndice}-${mCarteGioco[mIndice % mCarteGioco.length]?.domanda?.slice(0,20)}`} style={{ background: 'linear-gradient(135deg,var(--surface-2),var(--bg))', border: '1px solid rgba(56,189,248,0.18)', borderRadius:20, padding:'20px 20px', textAlign:'center', animation:'fadeUp 0.25s ease' }}>
               <div style={{ fontSize:10, letterSpacing:2, color: 'var(--text-3)', marginBottom:10, fontWeight:700 }}>DOMANDA {livello}</div>
               <div style={{ fontSize:14, fontWeight:700, color: 'var(--text)', lineHeight:1.72 }}>{mCarteGioco[mIndice % mCarteGioco.length]?.domanda}</div>
             </div>
@@ -702,20 +812,20 @@ function GiocaContent() {
                 const isConf = mConfermata === i;
                 const rev = mFase==='rivelazione'||mFase==='avanzamento';
                 let bg='var(--surface)', border='1.5px solid rgba(217,119,6,0.25)';
-                let tc=elim?'transparent':'var(--text)', lc=elim?'transparent':'#d97706', anim='';
-                if (elim) { bg='var(--fill)'; border='1.5px solid transparent'; }
+                let tc='var(--text)', lc='#d97706', anim='';
+                if (elim) { bg='var(--fill)'; border='1.5px solid transparent'; tc='var(--text-3)'; lc='var(--text-3)'; anim='svanisciRisposta 0.5s ease both'; }
                 else if (rev) {
                   if (op.corretta) { bg='linear-gradient(135deg,#14532d,#166534)'; border='1.5px solid #16a34a'; tc='#fff'; }
                   else if (isConf) { bg='linear-gradient(135deg,#450a0a,#7f1d1d)'; border='1.5px solid #ef4444'; tc='#fff'; }
                   else { bg='var(--fill)'; border='1.5px solid transparent'; tc='var(--text-3)'; lc='var(--text-3)'; }
                 } else if (isConf) { bg='linear-gradient(135deg,#713f12,#92400e)'; border='1.5px solid #f59e0b'; tc='#fff'; anim='milBlink 0.9s ease infinite'; }
                 else if (isSel) { bg='linear-gradient(135deg,#78350f,#92400e)'; border='1.5px solid #f59e0b'; tc='#fff'; }
-                else if (mProf===i) { border='1.5px solid rgba(34,197,94,0.55)'; lc='#16a34a'; }
+                else if (mProf===i) { border='1.5px dashed #7c3aed'; lc='#7c3aed'; }
                 return (
                   <button key={i} onClick={() => !elim && mFase==='scelta' && mSeleziona(i)}
                     style={{ textAlign:'left', padding:'12px 12px', borderRadius:16, border, background: bg, color: tc, fontFamily: 'var(--font-ui)', cursor:elim||mFase!=='scelta'?'default':'pointer', display:'flex', gap:8, alignItems:'flex-start', minHeight:60, transition:'background 0.3s,border 0.3s', animation:anim }}>
                     <span style={{ fontSize:13, fontWeight: 800, color: lc, flexShrink:0, minWidth:14, paddingTop:1 }}>{L[i]}</span>
-                    <span style={{ fontSize:13, fontWeight:600, lineHeight:1.55 }}>{elim?'':op.testo}</span>
+                    <span style={{ fontSize:13, fontWeight:600, lineHeight:1.55, textDecoration: elim ? 'line-through' : 'none' }}>{op.testo}</span>
                   </button>
                 );
               })}
@@ -724,12 +834,12 @@ function GiocaContent() {
             {/* Poll */}
             {mVotes && mFase==='scelta' && (
               <div style={{ background: 'var(--surface)', borderRadius:14, padding:'12px 14px', border: '0.5px solid var(--line)' }}>
-                <div style={{ fontSize:11, fontWeight:700, letterSpacing:2, color: 'var(--text-3)', marginBottom:8 }}>👥 LA CLASSE VOTA</div>
+                <div style={{ fontSize:11, fontWeight:700, letterSpacing:2, color: 'var(--text-3)', marginBottom:8 }}>👥 L'AULA HA VOTATO</div>
                 {[0,1,2,3].filter(i => !mEliminate.includes(i)).map(i => (
                   <div key={i} style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6 }}>
                     <span style={{ fontSize:12, fontWeight:700, color: '#d97706', width:14 }}>{['A','B','C','D'][i]}</span>
                     <div style={{ flex:1, height:9, background: 'var(--fill)', borderRadius:5, overflow:'hidden' }}>
-                      <div style={{ height:'100%', width:`${mVotes[i]}%`, background: 'linear-gradient(90deg,#3b82f6,#2563eb)', borderRadius:5, transition:'width 0.9s ease' }} />
+                      <div style={{ height:'100%', width:`${mVotes[i]}%`, background: 'linear-gradient(90deg,#6366f1,#4f46e5)', borderRadius:5, transformOrigin:'left', animation:`crescitaBarra 1.4s cubic-bezier(0.22,1,0.36,1) ${i*0.12}s both` }} />
                     </div>
                     <span style={{ fontSize:12, fontWeight:700, color: 'var(--text-2)', minWidth:28, textAlign:'right' }}>{mVotes[i]}%</span>
                   </div>
@@ -744,6 +854,35 @@ function GiocaContent() {
               <div style={{ display:'flex', gap:10 }}>
                 <button onClick={mCambia} style={{ flex:1, padding:'14px', borderRadius:16, border: '1px solid var(--line)', background: 'var(--fill)', color: 'var(--text-2)', fontFamily: 'var(--font-ui)', fontWeight:700, fontSize:13, cursor:'pointer' }}>← Cambia</button>
                 <button onClick={mConferma} style={{ flex:2, padding:'14px', borderRadius:16, border: 'none', background: 'linear-gradient(135deg,#b45309,#d97706)', color: '#fff', fontFamily: 'var(--font-ui)', fontWeight: 800, fontSize:14, cursor:'pointer' }}>✓ Risposta finale!</button>
+              </div>
+            </div>
+          )}
+
+          {/* Ritirati: si tiene il livello raggiunto */}
+          {mFase==='scelta' && livello > 1 && (
+            <div style={{ padding:'8px 16px 18px', flexShrink:0 }}>
+              <button onClick={mRitirati} className="tap" style={{ width:'100%', padding:'12px', borderRadius:14, border:'1px solid var(--line)', background:'var(--surface)', color:'var(--text-2)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'var(--font-ui)' }}>
+                🚪 Ritirati e tieni «{SCALETTA[livello-2].label}»
+              </button>
+            </div>
+          )}
+
+          {/* Telefonata al prof */}
+          {mChiamata && (
+            <div style={{ position:'absolute', inset:0, background:'rgba(10,8,30,0.45)', backdropFilter:'blur(6px)', WebkitBackdropFilter:'blur(6px)', zIndex:60, display:'flex', alignItems:'center', justifyContent:'center', padding:20, animation:'fadeUp 0.25s ease' }}>
+              <div className="card" style={{ width:'100%', maxWidth:360, padding:'22px 20px', textAlign:'center' }}>
+                <div style={{ fontSize:46, display:'inline-block', animation: mChiamata.scritti < 0 ? 'squillo 0.45s ease-in-out infinite' : 'none' }}>👨‍🏫</div>
+                <div style={{ fontFamily:'var(--font-display)', fontWeight:800, fontSize:17, marginTop:6, color:'var(--text)' }}>Il prof</div>
+                <div style={{ fontSize:13, fontWeight:700, margin:'4px 0 14px', color: mChiamata.scritti >= 0 && mChiamata.secondi <= 10 ? '#dc2626' : 'var(--text-3)' }}>
+                  {mChiamata.scritti < 0 ? 'Sta squillando…' : `In chiamata · 0:${String(mChiamata.secondi).padStart(2,'0')}`}
+                </div>
+                <div style={{ minHeight:88, textAlign:'left', background:'var(--fill)', borderRadius:16, padding:'12px 14px', fontSize:15, lineHeight:1.5, color:'var(--text)' }}>
+                  {mChiamata.scritti < 0 ? '…' : mChiamata.testo.slice(0, mChiamata.scritti)}
+                  {mChiamata.scritti >= 0 && mChiamata.scritti < mChiamata.testo.length && <span className="cursore-scrittura">|</span>}
+                </div>
+                <button onClick={() => setMChiamata(null)} className="tap" style={{ marginTop:16, width:'100%', padding:'13px', borderRadius:14, border:'none', background:'#dc2626', color:'#fff', fontWeight:800, fontSize:14, cursor:'pointer', fontFamily:'var(--font-ui)' }}>
+                  📞 Riattacca
+                </button>
               </div>
             </div>
           )}
@@ -771,10 +910,10 @@ function GiocaContent() {
         <div style={{ fontFamily: 'var(--font-ui)', background: 'var(--bg)', minHeight:'100vh' }}>
           <Header />
           <div style={{ padding:'40px 16px 120px', maxWidth:500, margin:'0 auto', textAlign:'center', animation:'fadeUp 0.4s ease' }}>
-            <div style={{ fontSize:64, marginBottom:14 }}>{mVinto ? '🎓' : livello >= 11 ? '🏆' : livello >= 6 ? '🎯' : '💀'}</div>
-            <div style={{ fontSize:13, fontWeight:700, letterSpacing:3, color: 'var(--text-3)', textTransform:'uppercase', marginBottom:6 }}>{mVinto ? 'HAI VINTO!' : 'Sei arrivato a'}</div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize:30, fontWeight: 800, color: '#d97706', marginBottom:4 }}>{SCALETTA[Math.min(livello,15)-1].label}</div>
-            <div style={{ fontSize:13, color: 'var(--text-3)', marginBottom:36 }}>Livello {Math.min(livello,15)} di 15</div>
+            <div style={{ fontSize:64, marginBottom:14 }}>{mFinale >= 15 ? '🎓' : mFinale >= 10 ? '🏆' : mFinale >= 5 ? '🎯' : '📚'}</div>
+            <div style={{ fontSize:13, fontWeight:700, letterSpacing:3, color: 'var(--text-3)', textTransform:'uppercase', marginBottom:6 }}>{mMotivo === 'vinto' ? 'Hai vinto!' : mMotivo === 'tempo' ? '⏱ Tempo scaduto' : mMotivo === 'ritirato' ? 'Ti sei ritirato' : 'Risposta sbagliata'}</div>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize:30, fontWeight: 800, color: '#d97706', marginBottom:4 }}>{titoloPer(mFinale)}</div>
+            <div style={{ fontSize:13, color: 'var(--text-3)', marginBottom:36 }}>{mFinale > 0 ? `Traguardo conquistato: ${SCALETTA[mFinale-1].label} · ${mFinale}/15` : 'Nessun livello conquistato: riprova!'}</div>
             <button onClick={() => startMilionario(materiaTarget)} style={{ width:'100%', padding:'16px', borderRadius:16, border: 'none', background: 'linear-gradient(135deg,#b45309,#d97706)', color: '#fff', fontWeight: 800, fontSize:15, cursor:'pointer', fontFamily: 'var(--font-ui)', marginBottom:10 }}>🎮 Rigioca</button>
             <button onClick={() => setScreen('selezione')} style={{ width:'100%', padding:'15px', borderRadius:16, border: '0.5px solid var(--line)', background: 'var(--surface)', color: 'var(--text-2)', fontWeight:700, fontSize:14, cursor:'pointer', fontFamily: 'var(--font-ui)'}}>← Scegli altro gioco</button>
           </div>
