@@ -91,7 +91,7 @@ export default function StudioPage() {
           {materie.filter(m => m.carte === null).map(m => (
             <div
               key={m.slug}
-              style={{ background: '#0d1120', borderRadius: 14, border: '1px solid var(--line)', padding: '14px', opacity: 0.5 }}
+              style={{ background: 'var(--fill)', borderRadius: 14, border: '1px solid var(--line)', padding: '14px', opacity: 0.6 }}
             >
               <div style={{ fontSize: 20, marginBottom: 6 }}>{m.icona}</div>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-2)' }}>{m.titolo}</div>

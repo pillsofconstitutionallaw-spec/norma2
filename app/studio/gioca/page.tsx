@@ -701,13 +701,13 @@ function GiocaContent() {
                 const isSel = mSelezionata === i;
                 const isConf = mConfermata === i;
                 const rev = mFase==='rivelazione'||mFase==='avanzamento';
-                let bg='linear-gradient(135deg,var(--surface-2),var(--bg))', border='1.5px solid rgba(56,189,248,0.2)';
-                let tc=elim?'transparent':'rgba(255,255,255,0.88)', lc=elim?'transparent':'#d97706', anim='';
-                if (elim) { bg='rgba(0,0,0,0.08)'; border='1.5px solid rgba(255,255,255,0.03)'; }
+                let bg='var(--surface)', border='1.5px solid rgba(217,119,6,0.25)';
+                let tc=elim?'transparent':'var(--text)', lc=elim?'transparent':'#d97706', anim='';
+                if (elim) { bg='var(--fill)'; border='1.5px solid transparent'; }
                 else if (rev) {
                   if (op.corretta) { bg='linear-gradient(135deg,#14532d,#166534)'; border='1.5px solid #16a34a'; tc='#fff'; }
                   else if (isConf) { bg='linear-gradient(135deg,#450a0a,#7f1d1d)'; border='1.5px solid #ef4444'; tc='#fff'; }
-                  else { bg='rgba(0,0,0,0.18)'; border='1.5px solid rgba(255,255,255,0.04)'; tc='rgba(255,255,255,0.2)'; lc='rgba(255,255,255,0.1)'; }
+                  else { bg='var(--fill)'; border='1.5px solid transparent'; tc='var(--text-3)'; lc='var(--text-3)'; }
                 } else if (isConf) { bg='linear-gradient(135deg,#713f12,#92400e)'; border='1.5px solid #f59e0b'; tc='#fff'; anim='milBlink 0.9s ease infinite'; }
                 else if (isSel) { bg='linear-gradient(135deg,#78350f,#92400e)'; border='1.5px solid #f59e0b'; tc='#fff'; }
                 else if (mProf===i) { border='1.5px solid rgba(34,197,94,0.55)'; lc='#16a34a'; }
@@ -723,7 +723,7 @@ function GiocaContent() {
 
             {/* Poll */}
             {mVotes && mFase==='scelta' && (
-              <div style={{ background: 'rgba(0,0,0,0.3)', borderRadius:14, padding:'12px 14px', border: '0.5px solid var(--line)' }}>
+              <div style={{ background: 'var(--surface)', borderRadius:14, padding:'12px 14px', border: '0.5px solid var(--line)' }}>
                 <div style={{ fontSize:11, fontWeight:700, letterSpacing:2, color: 'var(--text-3)', marginBottom:8 }}>👥 LA CLASSE VOTA</div>
                 {[0,1,2,3].filter(i => !mEliminate.includes(i)).map(i => (
                   <div key={i} style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6 }}>
@@ -861,7 +861,7 @@ function GiocaContent() {
             {/* Domanda */}
             {tFase==='question' && tCarta && (
               <>
-                <div key={tCarta.domanda} style={{ width:'100%', background: 'linear-gradient(135deg,var(--surface-2),#0a0416)', border: '1px solid rgba(196,181,253,0.2)', borderRadius:20, padding:'20px 18px', textAlign:'center', animation:'fadeUp 0.2s ease' }}>
+                <div key={tCarta.domanda} style={{ width:'100%', background: 'var(--surface)', border: '1px solid rgba(124,58,237,0.2)', borderRadius:20, padding:'20px 18px', textAlign:'center', animation:'fadeUp 0.2s ease' }}>
                   <div style={{ fontSize:11, letterSpacing:2, color: 'var(--text-3)', marginBottom:10, fontWeight:700 }}>DOMANDA</div>
                   <div style={{ fontSize:14, fontWeight:700, color: 'var(--text)', lineHeight:1.72 }}>{tCarta.domanda}</div>
                 </div>
@@ -870,11 +870,11 @@ function GiocaContent() {
                   {tOpzioni.map((op, i) => {
                     const L = ['A','B','C','D'];
                     const answered = tRisposta !== null;
-                    let bg='linear-gradient(135deg,var(--surface-2),#0a0416)', border='1.5px solid rgba(196,181,253,0.18)', tc='rgba(255,255,255,0.88)', lc='#7c3aed';
+                    let bg='var(--surface)', border='1.5px solid rgba(124,58,237,0.22)', tc='var(--text)', lc='#7c3aed';
                     if (answered) {
                       if (op.corretta) { bg='linear-gradient(135deg,#14532d,#166534)'; border='1.5px solid #16a34a'; tc='#fff'; }
                       else if (i === tSelezionata) { bg='linear-gradient(135deg,#450a0a,#7f1d1d)'; border='1.5px solid #ef4444'; tc='#fff'; }
-                      else { bg='rgba(0,0,0,0.2)'; border='1.5px solid rgba(255,255,255,0.04)'; tc='rgba(255,255,255,0.25)'; lc='rgba(255,255,255,0.15)'; }
+                      else { bg='var(--fill)'; border='1.5px solid transparent'; tc='var(--text-3)'; lc='var(--text-3)'; }
                     }
                     return (
                       <button key={i} onClick={() => !answered && tRispondi(i)}
@@ -899,7 +899,7 @@ function GiocaContent() {
 
       {/* ══ ABBINA DEFINIZIONE ══ */}
       {screen === 'abbina' && !aOver && (
-        <div style={{ position:'fixed', inset:0, zIndex:100, background: 'linear-gradient(180deg,var(--surface-2) 0%,#030e0a 100%)', fontFamily: 'var(--font-ui)', display:'flex', flexDirection:'column', overflow:'hidden' }}>
+        <div style={{ position:'fixed', inset:0, zIndex:100, background: 'var(--bg)', fontFamily: 'var(--font-ui)', display:'flex', flexDirection:'column', overflow:'hidden' }}>
           {/* TOP */}
           <div style={{ padding:'16px 20px 10px', display:'flex', alignItems:'center', justifyContent:'space-between', flexShrink:0 }}>
             <button onClick={() => setScreen('selezione')} style={{ background: 'none', border: 'none', color: 'var(--text-3)', fontSize:13, cursor:'pointer', fontFamily: 'var(--font-ui)', padding:0 }}>← Esci</button>
@@ -956,7 +956,7 @@ function GiocaContent() {
                 let tc = 'var(--text)';
                 let opacity = matched ? 0 : 1;
                 let transform = wrong ? 'translateX(-6px)' : 'none';
-                if (selected) { bg = 'rgba(52,211,153,0.15)'; border = '1px solid #059669'; tc = '#fff'; }
+                if (selected) { bg = 'rgba(52,211,153,0.15)'; border = '1px solid #059669'; tc = '#065f46'; }
                 if (correct) { bg = 'rgba(34,197,94,0.2)'; border = '1px solid #16a34a'; }
                 if (wrong) { bg = 'rgba(239,68,68,0.15)'; border = '1px solid #ef4444'; }
                 return (
@@ -980,7 +980,7 @@ function GiocaContent() {
                 let border = '1px solid var(--line)';
                 let tc = 'var(--text)';
                 let opacity = matched ? 0 : 1;
-                if (correct) { bg = 'rgba(34,197,94,0.2)'; border = '1px solid #16a34a'; tc = '#fff'; }
+                if (correct) { bg = 'rgba(34,197,94,0.2)'; border = '1px solid #16a34a'; tc = '#166534'; }
                 return (
                   <button key={id} onClick={() => !matched && aTapRight(id)}
                     style={{ padding:'12px 10px', borderRadius:14, border, background: bg, color: tc, fontFamily: 'var(--font-ui)', fontWeight:500, fontSize:13, lineHeight:1.5, cursor:matched?'default':'pointer', textAlign:'left', transition:'all 0.25s', opacity, pointerEvents:matched?'none':'auto' }}>

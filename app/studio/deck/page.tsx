@@ -188,7 +188,7 @@ function DeckContent() {
               </div>
               <div
                 onClick={() => setGirata(g => !g)}
-                style={{ background: girata?'#0d1f35':'var(--surface)', border: girata?`1px solid ${colore}55`:'1px solid var(--line)', borderRadius:24, padding:'32px 22px', height:260, maxHeight:260, overflowY:'auto', cursor:'pointer', marginBottom:20, transition:'background 0.3s,border 0.3s', display:'flex', flexDirection:'column', justifyContent:'flex-start' }}
+                style={{ background: girata?`color-mix(in srgb, ${colore} 9%, var(--surface))`:'var(--surface)', border: girata?`1px solid ${colore}55`:'1px solid var(--line)', borderRadius:24, padding:'32px 22px', height:260, maxHeight:260, overflowY:'auto', cursor:'pointer', marginBottom:20, transition:'background 0.3s,border 0.3s', display:'flex', flexDirection:'column', justifyContent:'flex-start' }}
               >
                 <div style={{ fontSize: 12, fontWeight:700, letterSpacing: 0.4, textTransform:'uppercase', color: girata?colore:'#8e8e99', marginBottom:16, flexShrink:0 }}>
                   {girata ? 'RISPOSTA' : 'DOMANDA'}
