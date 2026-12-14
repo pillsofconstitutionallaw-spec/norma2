@@ -1,4 +1,4 @@
-// Generato da scripts/codici/aggiorna.py — testo vigente Normattiva al 07/12/2026.
+// Generato da scripts/codici/aggiorna.py — testo vigente Normattiva al 14/12/2026.
 // Non modificare a mano: le modifiche verrebbero sovrascritte al prossimo aggiornamento.
 import type { ArticoloCodice } from '@/components/codici/CodiceViewer';
 
